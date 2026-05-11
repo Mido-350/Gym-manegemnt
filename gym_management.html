@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECU GYM — Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #222222;
+    --accent: #e8ff47;
+    --accent2: #ff4747;
+    --accent3: #47c8ff;
+    --text: #f0f0f0;
+    --text-dim: #666666;
+    --text-mid: #999999;
+    --green: #47ff8a;
+    --orange: #ffaa47;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID NOISE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(232,255,71,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,255,71,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: 72px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 0;
+    gap: 8px;
+    z-index: 100;
+  }
+
+  .sidebar-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+    writing-mode: vertical-lr;
+    transform: rotate(180deg);
+  }
+
+  .nav-btn {
+    width: 48px; height: 48px;
+    border-radius: 12px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    position: relative;
+    color: var(--text-dim);
+  }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: var(--accent); color: #000; }
+  .nav-btn svg { width: 22px; height: 22px; }
+
+  /* ── MAIN ── */
+  .main {
+    margin-left: 72px;
+    padding: 32px 40px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── HEADER ── */
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 36px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .page-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 52px;
+    color: var(--text);
+    letter-spacing: 2px;
+    line-height: 1;
+  }
+  .page-title span { color: var(--accent); }
+
+  .page-meta {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    text-align: right;
+  }
+  .page-meta strong { color: var(--accent); display: block; font-size: 14px; }
+
+  /* ── SECTIONS ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── STATS GRID ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .stat-card:hover { transform: translateY(-2px); border-color: #333; }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card.yellow::before { background: var(--accent); }
+  .stat-card.red::before { background: var(--accent2); }
+  .stat-card.blue::before { background: var(--accent3); }
+  .stat-card.green::before { background: var(--green); }
+
+  .stat-label {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  .stat-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-card.yellow .stat-value { color: var(--accent); }
+  .stat-card.red .stat-value { color: var(--accent2); }
+  .stat-card.blue .stat-value { color: var(--accent3); }
+  .stat-card.green .stat-value { color: var(--green); }
+
+  .stat-sub { font-size: 12px; color: var(--text-dim); }
+
+  /* ── TWO-COL GRID ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .full-col { margin-bottom: 20px; }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+
+  .card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+  }
+  .card-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* ── TABLE ── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .data-table thead tr {
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table th {
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 400;
+  }
+  .data-table td {
+    padding: 12px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--text);
+  }
+  .data-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+  }
+  .badge-green { background: rgba(71,255,138,0.12); color: var(--green); }
+  .badge-red { background: rgba(255,71,71,0.12); color: var(--accent2); }
+  .badge-orange { background: rgba(255,170,71,0.12); color: var(--orange); }
+  .badge-blue { background: rgba(71,200,255,0.12); color: var(--accent3); }
+  .badge-yellow { background: rgba(232,255,71,0.12); color: var(--accent); }
+
+  /* ── FORM ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  .form-group.full { grid-column: 1 / -1; }
+
+  .form-label {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .form-input, .form-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-select option { background: var(--surface2); }
+
+  .btn {
+    padding: 12px 28px;
+    border-radius: 10px;
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover { background: #d4eb30; transform: translateY(-1px); }
+  .btn-danger {
+    background: rgba(255,71,71,0.1);
+    color: var(--accent2);
+    border: 1px solid rgba(255,71,71,0.2);
+  }
+  .btn-danger:hover { background: rgba(255,71,71,0.2); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-mid);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: #444; color: var(--text); }
+
+  .form-actions {
+    margin-top: 20px;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+  }
+
+  /* ── SUCCESS TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--text);
+    z-index: 999;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-icon { color: var(--accent); font-size: 18px; }
+
+  /* ── CHECK-IN VISUAL ── */
+  .checkin-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    gap: 20px;
+  }
+
+  .checkin-btn {
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    background: rgba(232,255,71,0.05);
+    border: 2px solid var(--accent);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    gap: 6px;
+  }
+  .checkin-btn:hover {
+    background: rgba(232,255,71,0.12);
+    transform: scale(1.05);
+    box-shadow: 0 0 40px rgba(232,255,71,0.15);
+  }
+  .checkin-btn:active { transform: scale(0.97); }
+  .checkin-btn svg { width: 40px; height: 40px; color: var(--accent); }
+  .checkin-btn span { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--accent); letter-spacing: 2px; }
+
+  .checkin-log {
+    width: 100%;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .checkin-log::-webkit-scrollbar { width: 4px; }
+  .checkin-log::-webkit-scrollbar-track { background: transparent; }
+  .checkin-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .log-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 13px;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .log-name { font-weight: 500; }
+  .log-time { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); }
+
+  /* ── SEARCH BAR ── */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 20px;
+  }
+  .search-icon {
+    position: absolute;
+    left: 14px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    width: 16px; height: 16px;
+  }
+  .search-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 16px 11px 40px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    width: 300px;
+    transition: border-color 0.2s, width 0.3s;
+  }
+  .search-input:focus { border-color: var(--accent); width: 360px; }
+
+  /* ── EMPTY STATE ── */
+  .empty {
+    text-align: center;
+    padding: 40px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 8px; }
+
+  /* ── EXPIRY INDICATOR ── */
+  .expiry-bar {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--surface2);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .expiry-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s ease;
+  }
+
+  /* ── ALERT CARD ── */
+  .alert-item {
+    background: rgba(255,71,71,0.05);
+    border: 1px solid rgba(255,71,71,0.15);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    animation: slideIn 0.3s ease;
+  }
+  .alert-icon { color: var(--accent2); flex-shrink: 0; }
+
+  /* ── PLAN CARDS ── */
+  .plan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .plan-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: pointer;
+    position: relative;
+  }
+  .plan-card:hover { border-color: #333; transform: translateY(-2px); }
+  .plan-card.selected { border-color: var(--accent); }
+  .plan-card.selected::after {
+    content: '✓';
+    position: absolute;
+    top: 12px; right: 12px;
+    width: 22px; height: 22px;
+    background: var(--accent);
+    color: #000;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .plan-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .plan-price {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .plan-price span { font-size: 13px; font-weight: 400; color: var(--text-dim); }
+  .plan-dur { font-size: 12px; color: var(--text-dim); margin-top: 6px; font-family: 'DM Mono', monospace; }
+
+  /* ── LIVE CLOCK ── */
+  .live-clock {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .live-clock .time { color: var(--accent); font-size: 16px; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+
+  /* ── DIVIDER ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+  .inline-flex { display: flex; align-items: center; gap: 10px; }
+
+  /* ── TRAINER AVATAR ── */
+  .avatar {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">ECU</div>
+  <button class="nav-btn active" data-section="dashboard" title="Dashboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+  </button>
+  <button class="nav-btn" data-section="members" title="Members">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+  </button>
+  <button class="nav-btn" data-section="trainers" title="Trainers">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/><path d="M9 12l3 8 3-8"/></svg>
+  </button>
+  <button class="nav-btn" data-section="attendance" title="Attendance">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14l2 2 4-4"/></svg>
+  </button>
+  <button class="nav-btn" data-section="plans" title="Plans">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+  </button>
+  <button class="nav-btn" data-section="alerts" title="Alerts" id="alertNavBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+  </button>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+  <!-- ── DASHBOARD ── -->
+  <section class="section active" id="s-dashboard">
+    <div class="page-header">
+      <div>
+        <div class="page-title">GYM <span>DASHBOARD</span></div>
+        <div style="font-size:13px;color:var(--text-dim);margin-top:4px;">Egyptian Chinese University — Management System</div>
+      </div>
+      <div class="page-meta">
+        <strong class="live-clock"><span class="time" id="clockTime">--:--:--</span></strong>
+        <span id="clockDate">--</span>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card yellow">
+        <div class="stat-label">Total Members</div>
+        <div class="stat-value" id="stat-members">0</div>
+        <div class="stat-sub">registered</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Active Today</div>
+        <div class="stat-value" id="stat-checkins">0</div>
+        <div class="stat-sub">check-ins</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-label">Trainers</div>
+        <div class="stat-value" id="stat-trainers">0</div>
+        <div class="stat-sub">on staff</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Expiring Soon</div>
+        <div class="stat-value" id="stat-expiring">0</div>
+        <div class="stat-sub">within 7 days</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- Recent Members -->
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>Recent Members</div>
+        <table class="data-table" id="dash-members-table">
+          <thead><tr><th>Name</th><th>Plan</th><th>Status</th></tr></thead>
+          <tbody id="dash-members-body"></tbody>
+        </table>
+      </div>
+
+      <!-- Quick Check-In -->
+      <div class="card">
+        <div class="card-title"><div class="dot" style="background:var(--green)"></div>Quick Check-In</div>
+        <div style="margin-bottom:14px;">
+          <select class="form-select" id="checkin-select">
+            <option value="">— Select Member —</option>
+          </select>
+        </div>
+        <div class="checkin-wrap" style="padding:16px">
+          <div class="checkin-btn" id="doCheckinBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12l2 2 4-4"/><path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z"/></svg>
+            <span>CHECK IN</span>
+          </div>
+          <div class="checkin-log" id="checkin-log"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Expiry Alerts Preview -->
+    <div class="full-col">
+      <div class="card">
+        <div class="card-title"><div class="dot" style="background:var(--accent2)"></div>Expiry Alerts</div>
+        <div id="dash-alerts-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── MEMBERS ── -->
+  <section class="section" id="s-members">
+    <div class="page-header">
+      <div class="page-title">MEMBER <span>ROSTER</span></div>
+      <button class="btn btn-primary" id="openRegisterBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Member
+      </button>
+    </div>
+
+    <!-- Register Form -->
+    <div class="card full-col" id="register-form-card" style="display:none; margin-bottom:20px;">
+      <div class="card-title"><div class="dot"></div>Register New Member</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">First Name</label>
+          <input class="form-input" id="reg-fname" placeholder="e.g. Mostafa" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Last Name</label>
+          <input class="form-input" id="reg-lname" placeholder="e.g. El-Khateeb" />
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" id="reg-email" type="email" placeholder="member@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Membership Plan</label>
+          <select class="form-select" id="reg-plan">
+            <option value="">— Choose Plan —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Assigned Trainer</label>
+          <select class="form-select" id="reg-trainer">
+            <option value="">— Choose Trainer —</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="cancelRegisterBtn">Cancel</button>
+        <button class="btn btn-primary" id="registerBtn">Register Member</button>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input class="search-input" id="member-search" placeholder="Search members..." />
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <table class="data-table" id="members-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Name</th><th>Email</th><th>Plan</th><th>Trainer</th><th>Expiry</th><th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="members-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── TRAINERS ── -->
+  <section class="section" id="s-trainers">
+    <div class="page-header">
+      <div class="page-title">TRAINER <span>STAFF</span></div>
+      <button class="btn btn-primary" id="openTrainerFormBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Trainer
+      </button>
+    </div>
+
+    <div class="card full-col" id="trainer-form-card" style="display:none; margin-bottom:20px;">
+      <div class="card-title"><div class="dot"></div>Add Trainer</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-input" id="tr-name" placeholder="e.g. Coach Ahmed" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Specialty</label>
+          <input class="form-input" id="tr-specialty" placeholder="e.g. CrossFit & Cardio" />
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Contact Email</label>
+          <input class="form-input" id="tr-email" type="email" placeholder="trainer@ecu.edu.eg" />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="cancelTrainerBtn">Cancel</button>
+        <button class="btn btn-primary" id="addTrainerBtn">Add Trainer</button>
+      </div>
+    </div>
+
+    <div id="trainers-grid" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:16px;"></div>
+  </section>
+
+  <!-- ── ATTENDANCE ── -->
+  <section class="section" id="s-attendance">
+    <div class="page-header">
+      <div class="page-title">ATTENDANCE <span>LOG</span></div>
+      <div class="page-meta">
+        <strong id="today-count">0 check-ins</strong>
+        <span>today</span>
+      </div>
+    </div>
+    <div class="card">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Member</th><th>Plan</th><th>Trainer</th><th>Time</th><th>Date</th></tr></thead>
+        <tbody id="attendance-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── PLANS ── -->
+  <section class="section" id="s-plans">
+    <div class="page-header">
+      <div class="page-title">MEMBERSHIP <span>PLANS</span></div>
+      <button class="btn btn-primary" id="openPlanFormBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Plan
+      </button>
+    </div>
+
+    <div class="card full-col" id="plan-form-card" style="display:none; margin-bottom:20px;">
+      <div class="card-title"><div class="dot"></div>Add New Plan</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Plan Name</label>
+          <input class="form-input" id="pl-name" placeholder="e.g. VIP Professional" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Duration (days)</label>
+          <input class="form-input" id="pl-days" type="number" placeholder="e.g. 30" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Price (EGP)</label>
+          <input class="form-input" id="pl-price" type="number" placeholder="e.g. 400" />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="cancelPlanBtn">Cancel</button>
+        <button class="btn btn-primary" id="addPlanBtn">Add Plan</button>
+      </div>
+    </div>
+
+    <div class="plan-grid" id="plans-grid"></div>
+  </section>
+
+  <!-- ── ALERTS ── -->
+  <section class="section" id="s-alerts">
+    <div class="page-header">
+      <div class="page-title">EXPIRY <span>ALERTS</span></div>
+    </div>
+    <div class="card">
+      <div id="alerts-body"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon">✓</span>
+  <span id="toast-msg">Done!</span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA STORE
+// ═══════════════════════════════════════════
+const DB = {
+  trainers: [
+    { id: 1, name: 'Captain Ahmed El-Sayed', specialty: 'Bodybuilding', email: 'ahmed@ecu.edu.eg' },
+    { id: 2, name: 'Coach Sara Mahmoud', specialty: 'CrossFit & Cardio', email: 'sara@ecu.edu.eg' },
+  ],
+  plans: [
+    { id: 1, name: 'Student Basic', days: 30, price: 400 },
+    { id: 2, name: 'VIP Professional', days: 365, price: 3500 },
+  ],
+  members: [
+    {
+      id: 1,
+      firstName: 'Mostafa', lastName: 'El-Khateeb',
+      email: 'mostafa@ecu.edu.eg',
+      planId: 1, trainerId: 1,
+      joinDate: today(),
+      expiryDate: addDays(today(), 30)
+    }
+  ],
+  attendance: [
+    { id: 1, memberId: 1, time: new Date().toISOString() }
+  ],
+  alerts: [],
+  nextIds: { trainer: 3, plan: 3, member: 2, attendance: 2, alert: 1 }
+};
+
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+function addDays(dateStr, n) {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + n);
+  return d.toISOString().split('T')[0];
+}
+function daysUntil(dateStr) {
+  const diff = new Date(dateStr) - new Date(today());
+  return Math.ceil(diff / 86400000);
+}
+function formatDate(d) {
+  return new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+}
+function formatDateTime(d) {
+  return new Date(d).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('s-' + btn.dataset.section).classList.add('active');
+    render();
+  });
+});
+
+// ═══════════════════════════════════════════
+// LIVE CLOCK
+// ═══════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clockTime').textContent = now.toLocaleTimeString('en-GB');
+  document.getElementById('clockDate').textContent = now.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+function getPlan(id) { return DB.plans.find(p => p.id === id) || {}; }
+function getTrainer(id) { return DB.trainers.find(t => t.id === id) || {}; }
+function getMember(id) { return DB.members.find(m => m.id === id) || {}; }
+
+function statusBadge(expiryDate) {
+  const d = daysUntil(expiryDate);
+  if (d < 0) return `<span class="badge badge-red">Expired</span>`;
+  if (d <= 7) return `<span class="badge badge-orange">⚠ ${d}d left</span>`;
+  return `<span class="badge badge-green">Active</span>`;
+}
+
+function checkAlerts() {
+  DB.members.forEach(m => {
+    const d = daysUntil(m.expiryDate);
+    if (d <= 7 && d >= 0) {
+      const exists = DB.alerts.find(a => a.memberId === m.id && a.date === today());
+      if (!exists) {
+        DB.alerts.push({
+          id: DB.nextIds.alert++,
+          memberId: m.id,
+          message: `Subscription for ${m.firstName} ${m.lastName} expires in ${d} day(s).`,
+          date: today()
+        });
+      }
+    }
+  });
+  // Update alert badge
+  const count = DB.alerts.length;
+  document.getElementById('alertNavBtn').style.position = 'relative';
+  if (count > 0) {
+    let badge = document.getElementById('alertNavBtn').querySelector('.alert-count');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.id = 'alertNavBadge';
+      badge.className = 'alert-count';
+      badge.style.cssText = 'position:absolute;top:6px;right:6px;width:8px;height:8px;background:var(--accent2);border-radius:50%;';
+      document.getElementById('alertNavBtn').appendChild(badge);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// RENDER FUNCTIONS
+// ═══════════════════════════════════════════
+function renderDashboard() {
+  // Stats
+  document.getElementById('stat-members').textContent = DB.members.length;
+  const todayCheckins = DB.attendance.filter(a => a.time.startsWith(today())).length;
+  document.getElementById('stat-checkins').textContent = todayCheckins;
+  document.getElementById('stat-trainers').textContent = DB.trainers.length;
+  const expiring = DB.members.filter(m => { const d = daysUntil(m.expiryDate); return d <= 7 && d >= 0; }).length;
+  document.getElementById('stat-expiring').textContent = expiring;
+
+  // Recent members
+  const tbody = document.getElementById('dash-members-body');
+  const recent = [...DB.members].reverse().slice(0, 5);
+  if (!recent.length) { tbody.innerHTML = `<tr><td colspan="3"><div class="empty"><div class="empty-icon">👤</div>No members yet</div></td></tr>`; return; }
+  tbody.innerHTML = recent.map(m => `
+    <tr>
+      <td><div class="inline-flex"><div class="avatar">${m.firstName[0]}${m.lastName[0]}</div>${m.firstName} ${m.lastName}</div></td>
+      <td><span class="badge badge-yellow">${getPlan(m.planId).name || '-'}</span></td>
+      <td>${statusBadge(m.expiryDate)}</td>
+    </tr>`).join('');
+
+  // Checkin select
+  const sel = document.getElementById('checkin-select');
+  sel.innerHTML = '<option value="">— Select Member —</option>' +
+    DB.members.map(m => `<option value="${m.id}">${m.firstName} ${m.lastName}</option>`).join('');
+
+  // Dashboard alerts
+  checkAlerts();
+  const alertsDiv = document.getElementById('dash-alerts-body');
+  const active = DB.alerts.slice(0, 4);
+  if (!active.length) {
+    alertsDiv.innerHTML = `<div class="empty"><div class="empty-icon">✅</div>No expiring subscriptions</div>`;
+  } else {
+    alertsDiv.innerHTML = active.map(a => `
+      <div class="alert-item">
+        <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>${a.message}</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;">${formatDate(a.date)}</span>
+      </div>`).join('');
+  }
+}
+
+function renderMembers(filter = '') {
+  const tbody = document.getElementById('members-body');
+  const list = DB.members.filter(m =>
+    `${m.firstName} ${m.lastName} ${m.email}`.toLowerCase().includes(filter.toLowerCase())
+  );
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty"><div class="empty-icon">👤</div>No members found</div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list.map((m, i) => {
+    const d = daysUntil(m.expiryDate);
+    const pct = Math.max(0, Math.min(100, (d / (getPlan(m.planId).days || 30)) * 100));
+    const fillColor = d < 0 ? 'var(--accent2)' : d <= 7 ? 'var(--orange)' : 'var(--green)';
+    return `<tr>
+      <td style="color:var(--text-dim);font-family:'DM Mono',monospace">${String(i+1).padStart(2,'0')}</td>
+      <td><div class="inline-flex"><div class="avatar">${m.firstName[0]}${m.lastName[0]}</div><div><div style="font-weight:500">${m.firstName} ${m.lastName}</div><div style="font-size:11px;color:var(--text-dim)">Joined ${formatDate(m.joinDate)}</div></div></div></td>
+      <td style="color:var(--text-mid)">${m.email}</td>
+      <td><span class="badge badge-yellow">${getPlan(m.planId).name || '-'}</span></td>
+      <td>${getTrainer(m.trainerId).name || '-'}</td>
+      <td>
+        <div>${formatDate(m.expiryDate)}</div>
+        <div class="expiry-bar"><div class="expiry-fill" style="width:${pct}%;background:${fillColor}"></div></div>
+      </td>
+      <td>${statusBadge(m.expiryDate)}</td>
+      <td><button class="btn btn-danger" style="padding:6px 12px;font-size:12px" onclick="deleteMember(${m.id})">Remove</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderTrainers() {
+  const grid = document.getElementById('trainers-grid');
+  if (!DB.trainers.length) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">🏋️</div>No trainers yet</div>`; return; }
+  grid.innerHTML = DB.trainers.map(t => {
+    const members = DB.members.filter(m => m.trainerId === t.id).length;
+    const initials = t.name.split(' ').slice(-2).map(w=>w[0]).join('');
+    return `<div class="card" style="position:relative">
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:16px">
+        <div style="width:52px;height:52px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--accent)">${initials}</div>
+        <div>
+          <div style="font-weight:600;font-size:15px">${t.name}</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px">${t.email}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span class="badge badge-blue">${t.specialty}</span>
+        <span class="badge badge-yellow">${members} member${members!==1?'s':''}</span>
+      </div>
+      <button class="btn btn-danger" style="position:absolute;top:16px;right:16px;padding:6px 12px;font-size:12px" onclick="deleteTrainer(${t.id})">Remove</button>
+    </div>`;
+  }).join('');
+}
+
+function renderAttendance() {
+  const tbody = document.getElementById('attendance-body');
+  const today_count = DB.attendance.filter(a => a.time.startsWith(today())).length;
+  document.getElementById('today-count').textContent = `${today_count} check-in${today_count !== 1 ? 's' : ''}`;
+  if (!DB.attendance.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty"><div class="empty-icon">📋</div>No attendance records</div></td></tr>`;
+    return;
+  }
+  const sorted = [...DB.attendance].reverse();
+  tbody.innerHTML = sorted.map((a, i) => {
+    const m = getMember(a.memberId);
+    const t = new Date(a.time);
+    const isToday = a.time.startsWith(today());
+    return `<tr>
+      <td style="color:var(--text-dim);font-family:'DM Mono',monospace">${String(i+1).padStart(2,'0')}</td>
+      <td><div class="inline-flex"><div class="avatar">${(m.firstName||'?')[0]}${(m.lastName||'?')[0]}</div>${m.firstName} ${m.lastName}</div></td>
+      <td><span class="badge badge-yellow">${getPlan(m.planId).name || '-'}</span></td>
+      <td>${getTrainer(m.trainerId).name || '-'}</td>
+      <td style="font-family:'DM Mono',monospace">${t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${isToday ? '<span class="badge badge-green">Today</span>' : formatDate(a.time)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderPlans() {
+  const grid = document.getElementById('plans-grid');
+  if (!DB.plans.length) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">💳</div>No plans yet</div>`; return; }
+  grid.innerHTML = DB.plans.map(p => {
+    const membersOnPlan = DB.members.filter(m => m.planId === p.id).length;
+    return `<div class="plan-card">
+      <div class="plan-name">${p.name}</div>
+      <div class="plan-price">${p.price.toLocaleString()} <span>EGP</span></div>
+      <div class="plan-dur">${p.days} DAYS DURATION</div>
+      <hr class="divider">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="badge badge-blue">${membersOnPlan} member${membersOnPlan!==1?'s':''}</span>
+        <button class="btn btn-danger" style="padding:6px 12px;font-size:12px" onclick="deletePlan(${p.id})">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAlerts() {
+  checkAlerts();
+  const div = document.getElementById('alerts-body');
+  if (!DB.alerts.length) {
+    div.innerHTML = `<div class="empty"><div class="empty-icon">✅</div>No alerts at this time.</div>`;
+    return;
+  }
+  div.innerHTML = DB.alerts.map(a => {
+    const m = getMember(a.memberId);
+    return `<div class="alert-item">
+      <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div>
+        <div style="font-weight:500">${a.message}</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px;font-family:'DM Mono',monospace">${formatDate(a.date)} · Member ID #${a.memberId}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  renderDashboard();
+  renderMembers(document.getElementById('member-search').value);
+  renderTrainers();
+  renderAttendance();
+  renderPlans();
+  renderAlerts();
+  populateFormDropdowns();
+}
+
+function populateFormDropdowns() {
+  const regPlan = document.getElementById('reg-plan');
+  const regTrainer = document.getElementById('reg-trainer');
+  regPlan.innerHTML = '<option value="">— Choose Plan —</option>' + DB.plans.map(p => `<option value="${p.id}">${p.name} — ${p.price} EGP</option>`).join('');
+  regTrainer.innerHTML = '<option value="">— Choose Trainer —</option>' + DB.trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+}
+
+// ═══════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════
+
+// Member Registration
+document.getElementById('openRegisterBtn').addEventListener('click', () => {
+  const c = document.getElementById('register-form-card');
+  c.style.display = c.style.display === 'none' ? 'block' : 'none';
+});
+document.getElementById('cancelRegisterBtn').addEventListener('click', () => {
+  document.getElementById('register-form-card').style.display = 'none';
+});
+document.getElementById('registerBtn').addEventListener('click', () => {
+  const fn = document.getElementById('reg-fname').value.trim();
+  const ln = document.getElementById('reg-lname').value.trim();
+  const em = document.getElementById('reg-email').value.trim();
+  const planId = parseInt(document.getElementById('reg-plan').value);
+  const trainerId = parseInt(document.getElementById('reg-trainer').value);
+  if (!fn || !ln || !em || !planId || !trainerId) { showToast('⚠ Please fill all fields'); return; }
+  if (DB.members.find(m => m.email === em)) { showToast('⚠ Email already registered'); return; }
+  const plan = getPlan(planId);
+  DB.members.push({
+    id: DB.nextIds.member++,
+    firstName: fn, lastName: ln, email: em,
+    planId, trainerId,
+    joinDate: today(),
+    expiryDate: addDays(today(), plan.days || 30)
+  });
+  ['reg-fname','reg-lname','reg-email'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('reg-plan').value = '';
+  document.getElementById('reg-trainer').value = '';
+  document.getElementById('register-form-card').style.display = 'none';
+  showToast(`✓ ${fn} ${ln} registered successfully`);
+  render();
+});
+
+window.deleteMember = function(id) {
+  DB.members = DB.members.filter(m => m.id !== id);
+  DB.attendance = DB.attendance.filter(a => a.memberId !== id);
+  DB.alerts = DB.alerts.filter(a => a.memberId !== id);
+  render(); showToast('Member removed');
+};
+
+// Trainer
+document.getElementById('openTrainerFormBtn').addEventListener('click', () => {
+  const c = document.getElementById('trainer-form-card');
+  c.style.display = c.style.display === 'none' ? 'block' : 'none';
+});
+document.getElementById('cancelTrainerBtn').addEventListener('click', () => {
+  document.getElementById('trainer-form-card').style.display = 'none';
+});
+document.getElementById('addTrainerBtn').addEventListener('click', () => {
+  const name = document.getElementById('tr-name').value.trim();
+  const spec = document.getElementById('tr-specialty').value.trim();
+  const email = document.getElementById('tr-email').value.trim();
+  if (!name || !spec || !email) { showToast('⚠ Please fill all fields'); return; }
+  DB.trainers.push({ id: DB.nextIds.trainer++, name, specialty: spec, email });
+  ['tr-name','tr-specialty','tr-email'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('trainer-form-card').style.display = 'none';
+  showToast(`✓ ${name} added`);
+  render();
+});
+window.deleteTrainer = function(id) {
+  DB.trainers = DB.trainers.filter(t => t.id !== id);
+  render(); showToast('Trainer removed');
+};
+
+// Plans
+document.getElementById('openPlanFormBtn').addEventListener('click', () => {
+  const c = document.getElementById('plan-form-card');
+  c.style.display = c.style.display === 'none' ? 'block' : 'none';
+});
+document.getElementById('cancelPlanBtn').addEventListener('click', () => {
+  document.getElementById('plan-form-card').style.display = 'none';
+});
+document.getElementById('addPlanBtn').addEventListener('click', () => {
+  const name = document.getElementById('pl-name').value.trim();
+  const days = parseInt(document.getElementById('pl-days').value);
+  const price = parseFloat(document.getElementById('pl-price').value);
+  if (!name || !days || !price) { showToast('⚠ Please fill all fields'); return; }
+  DB.plans.push({ id: DB.nextIds.plan++, name, days, price });
+  ['pl-name','pl-days','pl-price'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('plan-form-card').style.display = 'none';
+  showToast(`✓ Plan "${name}" added`);
+  render();
+});
+window.deletePlan = function(id) {
+  DB.plans = DB.plans.filter(p => p.id !== id);
+  render(); showToast('Plan removed');
+};
+
+// Check-in
+document.getElementById('doCheckinBtn').addEventListener('click', () => {
+  const sel = document.getElementById('checkin-select');
+  const memberId = parseInt(sel.value);
+  if (!memberId) { showToast('⚠ Select a member first'); return; }
+  const m = getMember(memberId);
+  const record = { id: DB.nextIds.attendance++, memberId, time: new Date().toISOString() };
+  DB.attendance.push(record);
+
+  // Visual log
+  const log = document.getElementById('checkin-log');
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  item.innerHTML = `<span class="log-name">${m.firstName} ${m.lastName}</span><span class="log-time">${new Date().toLocaleTimeString('en-GB')}</span>`;
+  log.insertBefore(item, log.firstChild);
+
+  // Pulse animation on button
+  const btn = document.getElementById('doCheckinBtn');
+  btn.style.boxShadow = '0 0 60px rgba(71,255,138,0.4)';
+  btn.style.borderColor = 'var(--green)';
+  setTimeout(() => { btn.style.boxShadow = ''; btn.style.borderColor = ''; }, 800);
+
+  showToast(`✓ ${m.firstName} checked in`);
+  render();
+});
+
+// Search
+document.getElementById('member-search').addEventListener('input', e => {
+  renderMembers(e.target.value);
+});
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+checkAlerts();
+render();
+</script>
+</body>
+</html>
